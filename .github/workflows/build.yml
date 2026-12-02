@@ -8,6 +8,7 @@ on:
 jobs:
   build_apk:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
 
@@ -37,7 +38,17 @@ jobs:
           cp _backup_src/pubspec.yaml pubspec.yaml
           rm -rf _backup_src
           python3 scripts/patch_android.py
-          python3 -c "import glob; [open(p,'w').write(open(p).read().replace('android {', 'android {\n    lint {\n        checkReleaseBuilds = false\n        abortOnError = false\n    }', 1)) for p in glob.glob('android/app/build.gradle*')]"
+          python3 - <<'EOF'
+          import glob, pathlib
+          for p in glob.glob('android/app/build.gradle*'):
+              txt = pathlib.Path(p).read_text(encoding='utf-8')
+              txt = txt.replace(
+                  'android {',
+                  'android {\n    lint {\n        checkReleaseBuilds = false\n        abortOnError = false\n    }',
+                  1,
+              )
+              pathlib.Path(p).write_text(txt, encoding='utf-8')
+          EOF
 
       - name: Build Release APK
         run: |
